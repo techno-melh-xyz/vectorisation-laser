@@ -1,5 +1,5 @@
 /* Géométrie des courbes pour l'éditeur SVG. Pas de dépendance externe. */
-const fmt = n => Number((Number.isFinite(n) ? n : 0).toFixed(2)).toString();
+const fmt = n => Number((Number.isFinite(n) ? n : 0).toFixed(6)).toString();
 const pos = (x,y) => ({x:Number(x), y:Number(y)});
 const copy = p => p ? pos(p.x,p.y) : null;
 export function clonePaths(paths) {

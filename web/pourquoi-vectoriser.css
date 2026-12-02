@@ -66,3 +66,7 @@
   outline: 3px solid #2563eb;
   outline-offset: 3px;
 }
+
+#whyVectorizeDialog .why-vectorize-explanation { line-height: 1.55; margin: 0 0 1rem; font-size: 1rem; }
+#whyVectorizeDialog .why-vectorize-explanation p { margin: 0 0 .65rem; }
+#whyVectorizeDialog img { max-height: none; }

@@ -102,3 +102,7 @@
 #cutSegment[aria-pressed="true"]:hover{background:#991b1b}
 .svg-zoom-stage .curve-editor-segment{fill:none;stroke:transparent;pointer-events:stroke;cursor:crosshair;stroke-linecap:round}
 .svg-zoom-stage .curve-editor-segment:hover{stroke:#dc2626;stroke-opacity:.85}
+
+.svg-import-controls{margin-top:14px;padding-top:12px;border-top:1px solid #dbe3ed}
+.svg-import-controls button{width:100%;text-align:center}
+#svgImportInfo.is-error{color:#a62323;font-weight:600}

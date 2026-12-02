@@ -1,9 +1,10 @@
-/* Vectorisation Laser V10.2 — application autonome sans dépendance WASM au démarrage.
+import {importSvg} from './svg-import.js?v=10.3';
+/* Vectorisation Laser V10.3 — application autonome sans dépendance WASM au démarrage.
    Les trois modes utilisent les algorithmes JS inclus ci-dessous.
    Les modules séparés restent dans le dépôt pour les tests. */
 const {parsePathData,pathData,clonePaths,smoothPath,smoothNode,makeCorner,reducePathNodes} = (() => {
 /* Géométrie des courbes pour l'éditeur SVG. Pas de dépendance externe. */
-const fmt = n => Number((Number.isFinite(n) ? n : 0).toFixed(2)).toString();
+const fmt = n => Number((Number.isFinite(n) ? n : 0).toFixed(6)).toString();
 const pos = (x,y) => ({x:Number(x), y:Number(y)});
 const copy = p => p ? pos(p.x,p.y) : null;
 function clonePaths(paths) {
@@ -474,7 +475,7 @@ function vectorizeDoubleContours(rgba,w,h,simplify=0.5){
 
 return {vectorizeCut, vectorizeCenterline, vectorizeDoubleContours};
 })();
-// V10.2 : édition topologique des segments, sans recréer de liaison.
+// V10.3 : édition topologique des segments, sans recréer de liaison.
 function segmentCount(path) {
   return path.nodes.length - (path.closed ? 0 : 1);
 }
@@ -731,6 +732,7 @@ $('thresholdVal').textContent = '128'; $('contrastVal').textContent = '100 %'; $
 const canvas = $('original');
 const ctx = canvas.getContext('2d', {willReadFrequently:true});
 let ready = false, loaded = false, svgText = '';
+let importedSvgName = '', operationId = 0;
 let curveEditor = null;
 const cleanedImage = $('cleaned');
 const overlay = $('cropOverlay');
@@ -741,7 +743,7 @@ const sourceCtx = sourceCanvas.getContext('2d');
 let selection = null, dragging = false, dragStart = null;
 let currentCrop = null;
 
-function clearOutput(){invalidate();cleanedImage.removeAttribute('src');$('diagnostic').textContent='Aucune image traitée.';}
+function clearOutput(){invalidate(true);cleanedImage.removeAttribute('src');$('diagnostic').textContent='Aucune image traitée.';}
 function syncOverlay(){overlay.width=canvas.width;overlay.height=canvas.height;drawSelection();}
 function drawSelection(){
   overlayCtx.clearRect(0,0,overlay.width,overlay.height);
@@ -807,8 +809,30 @@ $('resetCrop').addEventListener('click',()=>{
   currentCrop=null;$('cropMode').checked=false;renderCrop();
   $('cropInfo').textContent='Image entière rétablie.';status('Image entière rétablie.');
 });
-function invalidate(){svgText='';$('result').replaceChildren();$('traceStats').textContent='';fitBox=null;closeSvgDialog();updateButtons();}
+function invalidate(force=false){if(importedSvgName&&force!==true)return;operationId++;importedSvgName='';$('svgImportInfo').classList.remove('is-error');$('svgImportInfo').textContent='Vous pouvez ouvrir un dessin déjà vectorisé et le modifier directement, sans photographie.';svgText='';$('result').replaceChildren();$('traceStats').textContent='';fitBox=null;closeSvgDialog();updateButtons();}
 $('adaptive').addEventListener('change',invalidate);
+$('openSvgFile').addEventListener('click',()=>$('svgFile').click());
+$('svgFile').addEventListener('change',async e=>{
+  const file=e.target.files?.[0];e.target.value='';if(!file)return;
+  const id=++operationId;
+  const info=$('svgImportInfo');info.classList.remove('is-error');
+  try{
+    if(file.size>15*1024*1024)throw Error('Le fichier dépasse 15 Mo.');
+    const result=importSvg(await file.text());if(id!==operationId)return;
+    const doc=new DOMParser().parseFromString(result.svg,'image/svg+xml');
+    closeSvgDialog();
+    importedSvgName=file.name.replace(/\.svg$/i,'')||'dessin';
+    svgText=result.svg;
+    const svg=document.importNode(doc.documentElement,true);
+    $('result').replaceChildren(svg);
+    fitBox=fitSvgToContent(svg,300,150);
+    $('traceStats').textContent=`SVG importé : ${result.paths} tracé(s), ${result.closed} fermé(s), ${result.paths-result.closed} ouvert(s).`;
+    info.textContent=`${file.name} — importé. Tracés noirs sans remplissage : vérifiez la géométrie avant la découpe.`;
+    status('SVG importé. Cliquez sur « Agrandir / Modifier » pour éditer le dessin.');
+    updateButtons();
+  }catch(err){if(id!==operationId)return;info.classList.add('is-error');info.textContent='Importation impossible : '+err.message;updateButtons();}
+});
+
 function selectedMode(){ return document.querySelector('input[name="traceMode"]:checked')?.value || 'cut'; }
 for (const control of document.querySelectorAll('input[name="traceMode"]')) {
   control.addEventListener('change', () => {
@@ -933,7 +957,8 @@ function fitSvgToContent(svg, width, height) {
   let bounds;
   try { bounds=svg.getBBox(); } catch (_) { /* SVG sans géométrie mesurable */ }
   const fallback={x:0,y:0,width:width||1,height:height||1};
-  const base=isValidBox(bounds) ? paddedBox(bounds) : paddedBox(fallback);
+  const measurable=bounds&&[bounds.x,bounds.y,bounds.width,bounds.height].every(Number.isFinite)&&(bounds.width>0||bounds.height>0);
+  const base=measurable ? paddedBox(bounds) : paddedBox(fallback);
   svg.setAttribute('viewBox',`${base.x} ${base.y} ${base.width} ${base.height}`);
   return base;
 }
@@ -1109,8 +1134,10 @@ svgDialog.addEventListener('keydown',e=>{
 
 $('trace').addEventListener('click', async () => {
   if (!ready || !loaded) return;
+  const id=++operationId;
   $('trace').disabled = true; status('Vectorisation en cours…');
   await new Promise(resolve=>setTimeout(resolve,30));
+  if(id!==operationId){updateButtons();return;}
   try {
     const {width,height} = canvas;
     const rgba = ctx.getImageData(0,0,width,height).data;
@@ -1166,6 +1193,7 @@ $('trace').addEventListener('click', async () => {
     }
 
     await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+    if(id!==operationId){updateButtons();return;}
     const mode=selectedMode();
     // Two distinct geometric tracers: filled regions for closed cutting outlines,
     // or thinning + graph walk for single-stroke engraving.
@@ -1174,7 +1202,7 @@ $('trace').addEventListener('click', async () => {
       : mode==='double'
         ? vectorizeDoubleContours(pixels,width,height,Number($('simplify').value))
         : vectorizeCenterline(pixels,width,height,Number($('simplify').value));
-    svgText=tracing.svg;
+    importedSvgName='';$('svgImportInfo').classList.remove('is-error');$('svgImportInfo').textContent='Vous pouvez ouvrir un dessin déjà vectorisé et le modifier directement, sans photographie.';closeSvgDialog();svgText=tracing.svg;
     $('traceStats').textContent=(mode==='cut'
       ? `Découpe : ${tracing.closed} contour(s) fermé(s), ${tracing.open} chemin(s) ouvert(s). `
       : mode==='double'
@@ -1196,7 +1224,7 @@ $('trace').addEventListener('click', async () => {
 function downloadSvg(){
   if(!svgText)return;
   const url=URL.createObjectURL(new Blob([svgText],{type:'image/svg+xml;charset=utf-8'}));
-  const a=document.createElement('a');a.href=url;a.download=selectedMode()==='cut'?'dessin-decoupe-contours-fermes.svg':selectedMode()==='double'?'dessin-double-contour.svg':'dessin-gravure-ligne-centrale.svg';a.click();
+  const a=document.createElement('a');a.href=url;a.download=importedSvgName?`${importedSvgName}-modifie.svg`:selectedMode()==='cut'?'dessin-decoupe-contours-fermes.svg':selectedMode()==='double'?'dessin-double-contour.svg':'dessin-gravure-ligne-centrale.svg';a.click();
   setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
 $('download').addEventListener('click',downloadSvg);
