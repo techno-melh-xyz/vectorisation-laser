@@ -2,14 +2,14 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Vectorisation Laser V10.3 — Découpe, gravure et édition</title>
-<link rel="stylesheet" href="style.css?v=10.3">
-<link rel="stylesheet" href="./pourquoi-vectoriser.css?v=10.3">
+<title>Vectorisation Laser V10.4 — Découpe, gravure et édition</title>
+<link rel="stylesheet" href="style.css?v=10.4">
+<link rel="stylesheet" href="./pourquoi-vectoriser.css?v=10.4">
 <script src="./pourquoi-vectoriser.js" defer></script>
 </head>
 <body>
 <header><div class="wrap"><div class="vectorisation-title-row">
-<h1>Vectorisation Laser <small class="version">V10.3</small></h1>
+<h1>Vectorisation Laser <small class="version">V10.4</small></h1>
 <button type="button" id="whyVectorizeButton" aria-haspopup="dialog" aria-controls="whyVectorizeDialog">Pourquoi vectoriser un dessin&nbsp;?</button>
 </div><p>Transformer un dessin en SVG : contours fermés, deux bords du trait ou ligne centrale, puis modifier les courbes de Bézier</p></div></header>
 <main class="wrap">
@@ -79,7 +79,7 @@
       <button type="button" id="fitSvg" class="secondary-button">Ajuster à la fenêtre</button>
       <button type="button" id="downloadEdited" class="download-dialog-button">Télécharger le SVG modifié</button>
       <label class="editor-toggle"><input id="editSvg" type="checkbox"> Éditer l’image vectorielle</label>
-      <span class="svg-dialog-tip">Molette : zoom · Glisser le fond : déplacer · Échap : fermer</span>
+      <span class="svg-dialog-tip">Molette : zoom · Glisser le fond : déplacer · Échap : quitter l’outil / fermer</span>
     </div>
     <div id="editorTools" class="editor-tools" hidden>
       <div class="editor-actions">
@@ -90,9 +90,11 @@
       <div class="editor-actions">
         <button type="button" id="smoothNode" class="secondary-button" disabled>Lisser ce point</button>
         <button type="button" id="cornerNode" class="secondary-button" disabled>Point d'angle</button>
+        <button type="button" id="addNode" class="secondary-button" aria-pressed="false" title="Insérer un point sur un segment sans changer sa forme" disabled>＋ Ajouter un point</button>
         <button type="button" id="deleteNode" class="secondary-button" disabled>Supprimer le point</button>
         <label class="editor-linked"><input type="checkbox" id="linkHandles" checked> Poignées symétriques</label>
         <button type="button" id="cutSegment" class="secondary-button" aria-pressed="false" title="Supprimer une portion entre deux nœuds" disabled>✂ Supprimer un segment</button>
+        <button type="button" id="exitEditorTool" class="secondary-button" hidden title="Revenir à l’édition normale (Échap)">✕ Quitter l’outil (Échap)</button>
         <button type="button" id="undoEdit" class="secondary-button" title="Annuler la dernière modification (Ctrl+Z)" disabled>↶ Annuler</button>
         <button type="button" id="resetEdit" class="secondary-button" disabled>Rétablir l'origine</button>
       </div>
@@ -101,7 +103,7 @@
     <div id="svgZoomStage" class="svg-zoom-stage" aria-label="Aperçu agrandi déplaçable du dessin vectorisé"></div>
   </div>
 </dialog>
-<script type="module" src="app.js?v=10.3"></script>
+<script type="module" src="app.js?v=10.4"></script>
 <!-- Fenêtre pédagogique : pourquoi vectoriser un dessin ? -->
 <dialog id="whyVectorizeDialog" aria-labelledby="whyVectorizeTitle">
   <div class="why-vectorize-heading">

@@ -106,3 +106,9 @@
 .svg-import-controls{margin-top:14px;padding-top:12px;border-top:1px solid #dbe3ed}
 .svg-import-controls button{width:100%;text-align:center}
 #svgImportInfo.is-error{color:#a62323;font-weight:600}
+
+#addNode[aria-pressed="true"]{background:#166534;color:white;border-color:#14532d}
+#addNode[aria-pressed="true"]:hover{background:#14532d}
+.svg-zoom-stage .curve-editor-segment.is-inserting:hover{stroke:#16a34a;stroke-opacity:.9}
+#exitEditorTool{border-color:#64748b;font-weight:700}
+#exitEditorTool[hidden]{display:none!important}
