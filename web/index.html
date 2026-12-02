@@ -2,14 +2,22 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Vectorisation Laser V10.5 — Découpe, gravure et édition</title>
+<title>Vectorisation Laser V10.6 — Découpe, gravure et édition</title>
 <link rel="stylesheet" href="style.css?v=10.5">
 <link rel="stylesheet" href="./pourquoi-vectoriser.css?v=10.4">
 <script src="./pourquoi-vectoriser.js" defer></script>
+<style>
+.next-applications { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; }
+.next-applications label { font-weight: 650; color: #173e63; }
+.next-applications select { font: inherit; color: #17283d; background: #fff; border: 1px solid #afc4d6; border-radius: 8px; padding: 10px 12px; min-width: 180px; max-width: 100%; }
+.next-applications a { display: inline-block; background: #1363a5; color: #fff; border-radius: 8px; padding: 10px 16px; font-size: .9rem; font-weight: 650; text-decoration: none; }
+.next-applications a:hover { background: #15466b; }
+.next-applications :focus-visible { outline: 3px solid #1476bf; outline-offset: 3px; }
+</style>
 </head>
 <body>
 <header><div class="wrap"><div class="vectorisation-title-row">
-<h1>Vectorisation Laser <small class="version">V10.5</small></h1>
+<h1>Vectorisation Laser <small class="version">V10.6</small></h1>
 <button type="button" id="whyVectorizeButton" aria-haspopup="dialog" aria-controls="whyVectorizeDialog">Pourquoi vectoriser un dessin&nbsp;?</button>
 </div><p>Transformer un dessin en SVG : contours fermés, deux bords du trait ou ligne centrale, puis modifier les courbes de Bézier</p></div></header>
 <main class="wrap">
@@ -63,6 +71,17 @@
   <p class="preview-hint">Le dessin s’ajuste automatiquement. « Agrandir / Modifier » permet aussi d’activer l’édition des points et courbes de Bézier.</p>
 </section>
 </div>
+<section class="panel notice" aria-labelledby="nextStepsTitle">
+  <h2 id="nextStepsTitle">Que faire ensuite avec le dessin vectorisé ?</h2>
+  <p>L’enregistrer sur une clé USB pour l’importer dans le logiciel de découpe laser ou l’utiliser dans une application.</p>
+  <div class="next-applications">
+    <label for="nextApplication">Choisir une application :</label>
+    <select id="nextApplication">
+      <option value="https://techno-melh-xyz.github.io/photophore/">Photophore</option>
+    </select>
+    <a id="openNextApplication" href="https://techno-melh-xyz.github.io/photophore/" target="_blank" rel="noopener noreferrer">Ouvrir l’application ↗</a>
+  </div>
+</section>
 <section class="panel notice"><h2>Pour la découpe laser</h2><p>Les chemins SVG générés en mode Découpe sont initialement fermés. L’outil ciseaux peut les ouvrir : vérifiez la forme et le parcours avant de découper. Si la photo contient un trait ouvert, le logiciel peut tracer la silhouette extérieure de l’encre : inspectez alors particulièrement les éventuels contours doubles. En mode Deux bords du trait, les deux côtés de l’encre peuvent produire deux découpes parallèles. En mode Gravure, les traits sont amincis pour obtenir leur axe central, et peuvent rester ouverts. Vérifiez les dimensions physiques, les petits détails et les parcours dans xTool Studio ou LightBurn avant toute opération.</p><p>Les images restent sur votre appareil : aucun téléversement vers un serveur.</p></section>
 </main>
 <!-- Fenêtre native : Echap ferme l’aperçu. Les images ne quittent pas le navigateur. -->
@@ -117,4 +136,13 @@
   </div>
   <img src="./difference-images-matricielle-et-vectorielle.webp" width="1536" height="1024" alt="Comparaison des images matricielles, constituées de pixels et sensibles à l’agrandissement, et des images vectorielles, constituées de formes géométriques et indépendantes de la résolution. L’infographie compare également leurs formats et leurs utilisations.">
 </dialog>
+<script>
+  (() => {
+    const select = document.getElementById('nextApplication');
+    const link = document.getElementById('openNextApplication');
+    const syncLink = () => { link.href = select.value; };
+    select.addEventListener('change', syncLink);
+    syncLink();
+  })();
+</script>
 </body></html>
