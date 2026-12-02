@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 // Exercise the exact helpers shipped in the deployed app, not copies.
 const source=readFileSync(new URL('../web/app.js',import.meta.url),'utf8');
 const geom=source.slice(source.indexOf('const {parsePathData,'),source.indexOf('const {vectorizeCut,'));
-const helper=source.slice(source.indexOf('// V10.2 : édition topologique'),source.indexOf('const {createCurveEditor}'));
+const helper=source.slice(source.indexOf('// V10.3 : édition topologique'),source.indexOf('const {createCurveEditor}'));
 const {parsePathData,pathData,removeSegment,segmentCount,segmentData}=new Function(geom+helper+';return {parsePathData,pathData,removeSegment,segmentCount,segmentData};')();
 const p=parsePathData;
 test('closed contour opens with no replacement segment',()=>{
