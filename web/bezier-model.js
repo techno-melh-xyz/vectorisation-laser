@@ -56,6 +56,11 @@ export function parsePathData(d) {
       throw Error(`Commande ${type} non prise en charge par cet éditeur`);
     }
   }
+  // Une courbe de fermeture C peut déjà revenir exactement au premier nœud.
+  // Éviter un faux segment de longueur nulle lors de la réouverture du SVG.
+  if(closed&&nodes.length>2&&nodes[0].x===nodes.at(-1).x&&nodes[0].y===nodes.at(-1).y){
+    nodes[0].in=nodes.pop().in;
+  }
   if(nodes.length<2)throw Error('Chemin trop court');
   return {nodes,closed};
 }
