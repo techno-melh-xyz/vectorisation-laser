@@ -1,5 +1,5 @@
 import {importSvg} from './svg-import.js?v=10.4';
-/* Vectorisation Laser V10.4 — application autonome sans dépendance WASM au démarrage.
+/* Vectorisation Laser V10.5 — application autonome sans dépendance WASM au démarrage.
    Les trois modes utilisent les algorithmes JS inclus ci-dessous.
    Les modules séparés restent dans le dépôt pour les tests. */
 const {parsePathData,pathData,clonePaths,smoothPath,smoothNode,makeCorner,reducePathNodes} = (() => {
@@ -671,6 +671,15 @@ function createCurveEditor({stage,getSvg,onCommit,onState,onMessage,getIntensity
     if(!enabled||(!cutMode&&!addMode))return false;
     cutMode=false;addMode=false;render();return true;
   }
+  // Quitter uniquement la courbe : conserver les modifications et l’éditeur actif.
+  function deselectPath(){
+    if(!enabled||selected<0)return false;
+    if(drag)pointerUp({pointerId:drag.id});
+    selected=-1;selectedNode=-1;render();return true;
+  }
+  function escape(){
+    return exitTool()||deselectPath();
+  }
   function addPoint(i,j,e){
     if(!enabled||!addMode||!paths[i]||!Number.isInteger(j)||j<0||j>=segmentCount(paths[i]))return;
     const p=coord(e,getSvg());if(!p)return;
@@ -787,7 +796,7 @@ function createCurveEditor({stage,getSvg,onCommit,onState,onMessage,getIntensity
   }
   function close(){enable(false);paths=[];sourceSvg=null;history=[];original=null;selected=-1;selectedNode=-1;cutMode=false;addMode=false;}
   return {enable,close,refresh:render,pointerDown,pointerMove,pointerUp,
-    smoothSelected,reduceSelected,smoothSelectedNode,cornerSelectedNode,deleteSelectedNode,toggleCutMode,toggleAddMode,exitTool,undo,reset};
+    smoothSelected,reduceSelected,smoothSelectedNode,cornerSelectedNode,deleteSelectedNode,toggleCutMode,toggleAddMode,exitTool,deselectPath,escape,undo,reset};
 }
 
 return {createCurveEditor};
@@ -1153,6 +1162,7 @@ curveEditor=createCurveEditor({
     $('addNode').disabled=!s.enabled;
     $('addNode').setAttribute('aria-pressed',String(!!s.addMode));
     $('exitEditorTool').hidden=!(s.enabled&&(s.cutMode||s.addMode));
+    $('exitCurveEdit').hidden=!(s.enabled&&s.selected>=0&&!s.cutMode&&!s.addMode);
     if(s.enabled&&s.addMode){
       $('editInfo').textContent='Ajout de point : survolez un segment (en vert), puis cliquez pour ajouter un point. Échap ou Quitter l’outil pour revenir à l’édition.';
       return;
@@ -1162,8 +1172,12 @@ curveEditor=createCurveEditor({
       return;
     }
     if(s.enabled){
-      const sel=s.selected>=0?`Tracé ${s.selected+1}/${s.pathCount} — ${s.nodeCount} nœuds. `:'Cliquez sur un chemin SVG pour sélectionner ses nœuds. ';
-      $('editInfo').textContent=sel+(s.node>=0?`Nœud ${s.node+1} sélectionné. Déplacez-le ou ses poignées vertes.`:'Choisissez ensuite un point bleu ou utilisez « Lisser le tracé ».');
+      if(s.selected<0){
+        $('editInfo').textContent='Cliquez sur une courbe vectorielle pour commencer à éditer ses points.';
+      }else{
+        const sel=`Tracé ${s.selected+1}/${s.pathCount} — ${s.nodeCount} nœuds. `;
+        $('editInfo').textContent=sel+(s.node>=0?`Nœud ${s.node+1} sélectionné. Déplacez-le ou ses poignées vertes.`:'Choisissez un point bleu ou utilisez « Lisser le tracé ».')+' Échap : quitter cette courbe.';
+      }
     }
   },
   onCommit:ds=>{
@@ -1190,18 +1204,18 @@ $('editSvg').addEventListener('change',e=>{
 for(const [id,fn] of [
   ['smoothSelected','smoothSelected'],['reduceSelected','reduceSelected'],
   ['smoothNode','smoothSelectedNode'],['cornerNode','cornerSelectedNode'],
-  ['deleteNode','deleteSelectedNode'],['cutSegment','toggleCutMode'],['addNode','toggleAddMode'],['exitEditorTool','exitTool'],['undoEdit','undo'],['resetEdit','reset']
+  ['deleteNode','deleteSelectedNode'],['cutSegment','toggleCutMode'],['addNode','toggleAddMode'],['exitEditorTool','exitTool'],['exitCurveEdit','deselectPath'],['undoEdit','undo'],['resetEdit','reset']
 ])$(id).addEventListener('click',()=>curveEditor[fn]());
 $('smoothIntensity').addEventListener('input',()=>{
   $('smoothIntensityValue').textContent=$('smoothIntensity').value+' %';
 });
-// Empêcher la fermeture native du dialogue lorsque Échap quitte un outil.
+// Échap : quitter d’abord l’outil actif, puis la courbe sélectionnée.
 svgDialog.addEventListener('cancel',e=>{
-  if(curveEditor?.exitTool())e.preventDefault();
+  if(curveEditor?.escape())e.preventDefault();
 });
 svgDialog.addEventListener('keydown',e=>{
   if(!$('editSvg').checked)return;
-  if(e.key==='Escape'&&curveEditor.exitTool()){
+  if(e.key==='Escape'&&(e.repeat||curveEditor.escape())){
     e.preventDefault();e.stopPropagation();return;
   }
   if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){

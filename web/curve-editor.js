@@ -193,6 +193,15 @@ export function createCurveEditor({stage,getSvg,onCommit,onState,onMessage,getIn
     if(!enabled||(!cutMode&&!addMode))return false;
     cutMode=false;addMode=false;render();return true;
   }
+  // Quitter uniquement la courbe : conserver les modifications et l’éditeur actif.
+  function deselectPath(){
+    if(!enabled||selected<0)return false;
+    if(drag)pointerUp({pointerId:drag.id});
+    selected=-1;selectedNode=-1;render();return true;
+  }
+  function escape(){
+    return exitTool()||deselectPath();
+  }
   function addPoint(i,j,e){
     if(!enabled||!addMode||!paths[i]||!Number.isInteger(j)||j<0||j>=segmentCount(paths[i]))return;
     const p=coord(e,getSvg());if(!p)return;
@@ -309,5 +318,5 @@ export function createCurveEditor({stage,getSvg,onCommit,onState,onMessage,getIn
   }
   function close(){enable(false);paths=[];sourceSvg=null;history=[];original=null;selected=-1;selectedNode=-1;cutMode=false;addMode=false;}
   return {enable,close,refresh:render,pointerDown,pointerMove,pointerUp,
-    smoothSelected,reduceSelected,smoothSelectedNode,cornerSelectedNode,deleteSelectedNode,toggleCutMode,toggleAddMode,exitTool,undo,reset};
+    smoothSelected,reduceSelected,smoothSelectedNode,cornerSelectedNode,deleteSelectedNode,toggleCutMode,toggleAddMode,exitTool,deselectPath,escape,undo,reset};
 }

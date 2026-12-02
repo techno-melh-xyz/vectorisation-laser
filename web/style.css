@@ -112,3 +112,7 @@
 .svg-zoom-stage .curve-editor-segment.is-inserting:hover{stroke:#16a34a;stroke-opacity:.9}
 #exitEditorTool{border-color:#64748b;font-weight:700}
 #exitEditorTool[hidden]{display:none!important}
+
+/* V10.5 — quitter la courbe sélectionnée sans fermer l’éditeur. */
+#exitCurveEdit{border-color:#1363a5;color:#135f95;font-weight:700}
+#exitCurveEdit[hidden]{display:none!important}

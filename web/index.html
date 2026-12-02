@@ -2,14 +2,14 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Vectorisation Laser V10.4 — Découpe, gravure et édition</title>
-<link rel="stylesheet" href="style.css?v=10.4">
+<title>Vectorisation Laser V10.5 — Découpe, gravure et édition</title>
+<link rel="stylesheet" href="style.css?v=10.5">
 <link rel="stylesheet" href="./pourquoi-vectoriser.css?v=10.4">
 <script src="./pourquoi-vectoriser.js" defer></script>
 </head>
 <body>
 <header><div class="wrap"><div class="vectorisation-title-row">
-<h1>Vectorisation Laser <small class="version">V10.4</small></h1>
+<h1>Vectorisation Laser <small class="version">V10.5</small></h1>
 <button type="button" id="whyVectorizeButton" aria-haspopup="dialog" aria-controls="whyVectorizeDialog">Pourquoi vectoriser un dessin&nbsp;?</button>
 </div><p>Transformer un dessin en SVG : contours fermés, deux bords du trait ou ligne centrale, puis modifier les courbes de Bézier</p></div></header>
 <main class="wrap">
@@ -79,10 +79,11 @@
       <button type="button" id="fitSvg" class="secondary-button">Ajuster à la fenêtre</button>
       <button type="button" id="downloadEdited" class="download-dialog-button">Télécharger le SVG modifié</button>
       <label class="editor-toggle"><input id="editSvg" type="checkbox"> Éditer l’image vectorielle</label>
-      <span class="svg-dialog-tip">Molette : zoom · Glisser le fond : déplacer · Échap : quitter l’outil / fermer</span>
+      <span class="svg-dialog-tip">Molette : zoom · Glisser le fond : déplacer · Échap : quitter l’outil / la courbe / fermer</span>
     </div>
     <div id="editorTools" class="editor-tools" hidden>
       <div class="editor-actions">
+        <button type="button" id="exitCurveEdit" class="secondary-button" hidden title="Désélectionner la courbe sans quitter le mode édition">✕ Quitter l’édition de cette courbe vectorielle (Échap)</button>
         <button type="button" id="smoothSelected" class="secondary-button" disabled>Lisser le tracé</button>
         <button type="button" id="reduceSelected" class="secondary-button" disabled>Réduire les points + lisser</button>
         <label class="editor-intensity">Lissage <input id="smoothIntensity" type="range" min="10" max="100" value="75" step="5"> <output id="smoothIntensityValue">75 %</output></label>
@@ -103,7 +104,7 @@
     <div id="svgZoomStage" class="svg-zoom-stage" aria-label="Aperçu agrandi déplaçable du dessin vectorisé"></div>
   </div>
 </dialog>
-<script type="module" src="app.js?v=10.4"></script>
+<script type="module" src="app.js?v=10.5"></script>
 <!-- Fenêtre pédagogique : pourquoi vectoriser un dessin ? -->
 <dialog id="whyVectorizeDialog" aria-labelledby="whyVectorizeTitle">
   <div class="why-vectorize-heading">
