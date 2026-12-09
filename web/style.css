@@ -116,3 +116,10 @@
 /* V10.5 — quitter la courbe sélectionnée sans fermer l’éditeur. */
 #exitCurveEdit{border-color:#1363a5;color:#135f95;font-weight:700}
 #exitCurveEdit[hidden]{display:none!important}
+
+/* V10.8 : repères temporaires d’accrochage, jamais exportés. */
+.svg-zoom-stage .curve-editor-endpoint{fill:#fff;stroke:#0b8b65;pointer-events:none}
+.svg-zoom-stage .curve-editor-draw-start{fill:#14b8a6;stroke:#fff;pointer-events:none}
+.svg-zoom-stage .curve-editor-draw-preview{stroke:#0b8b65;fill:none;pointer-events:none}
+.svg-zoom-stage .curve-editor-snap-preview{fill:none;stroke:#16a34a;pointer-events:none}
+.editor-actions #drawSegment[aria-pressed="true"],.editor-actions #joinSegments[aria-pressed="true"]{background:#d6f5e7;border-color:#0b8b65;color:#07543b}

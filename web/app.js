@@ -1,5 +1,5 @@
 import {importSvg} from './svg-import.js?v=10.4';
-/* Vectorisation Laser V10.5 — application autonome sans dépendance WASM au démarrage.
+/* Vectorisation Laser V10.8 — application autonome sans dépendance WASM au démarrage.
    Les trois modes utilisent les algorithmes JS inclus ci-dessous.
    Les modules séparés restent dans le dépôt pour les tests. */
 const {parsePathData,pathData,clonePaths,smoothPath,smoothNode,makeCorner,reducePathNodes} = (() => {
@@ -542,6 +542,58 @@ function removeSegment(path, index) {
   if(path.closed) return [open([...nodes.slice(index+1),...nodes.slice(0,index+1)])].filter(Boolean);
   return [open(nodes.slice(0,index+1)),open(nodes.slice(index+1,n))].filter(Boolean);
 }
+// Raccords sans déformation des tracés existants.
+const samePoint=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y)<1e-8;
+const newNode=p=>({x:p.x,y:p.y,in:null,out:null});
+function orientedNodes(path,reverse=false){
+  const n=clonePaths([path])[0].nodes;
+  if(reverse){n.reverse();for(const p of n)[p.in,p.out]=[p.out,p.in];}
+  n[0].in=null;n.at(-1).out=null;return n;
+}
+function appendConnection(a,b){
+  if(samePoint(a.at(-1),b[0])){a.at(-1).out=b[0].out;return a.concat(b.slice(1));}
+  return a.concat(b);
+}
+function closeConnection(nodes){
+  if(nodes.length>2&&samePoint(nodes[0],nodes.at(-1)))nodes[0].in=nodes.pop().in;
+  return {nodes,closed:true};
+}
+function replaceJoined(paths,i,j,model){
+  const lo=Math.min(i,j),hi=Math.max(i,j);
+  paths.splice(hi,1);paths.splice(lo,1,model);return lo;
+}
+function joinBothEnds(paths,i,j){
+  if(i===j||!paths[i]||!paths[j]||paths[i].closed||paths[j].closed)return -1;
+  const a=orientedNodes(paths[i]),b=orientedNodes(paths[j]);
+  const d=(p,q)=>Math.hypot(p.x-q.x,p.y-q.y);
+  const direct=d(a.at(-1),b[0])+d(b.at(-1),a[0]);
+  const reverse=d(a.at(-1),b.at(-1))+d(b[0],a[0]);
+  const joined=closeConnection(appendConnection(a,reverse<direct?orientedNodes(paths[j],true):b));
+  if(joined.nodes.length<3)return -1;
+  return replaceJoined(paths,i,j,joined);
+}
+function connectOneSegment(paths,a,b){
+  const endpoint=p=>{
+    const model=paths[p.path];
+    return !!model&&!model.closed&&(p.node===0||p.node===model.nodes.length-1);
+  };
+  const ae=endpoint(a),be=endpoint(b);
+  if(ae&&be&&a.path===b.path){
+    if(a.node===b.node||paths[a.path].nodes.length<3)return -1;
+    paths[a.path]=closeConnection(orientedNodes(paths[a.path]));return a.path;
+  }
+  if(ae&&be){
+    const an=orientedNodes(paths[a.path],a.node===0),bn=orientedNodes(paths[b.path],b.node!==0);
+    return replaceJoined(paths,a.path,b.path,{closed:false,nodes:appendConnection(an,bn)});
+  }
+  if(samePoint(a,b))return -1;
+  if(ae||be){
+    const end=ae?a:b,free=ae?b:a,nodes=orientedNodes(paths[end.path],end.node===0);
+    nodes.push(newNode(free));paths[end.path]={closed:false,nodes};return end.path;
+  }
+  paths.push({closed:false,nodes:[newNode(a),newNode(b)]});return paths.length-1;
+}
+
 // Tous les chemins émis par les trois vectoriseurs partagent le même groupe.
 // Ne pas toucher aux calques de l'éditeur, ni exporter leurs repères.
 function syncPathElements(svg, ds) {
@@ -580,9 +632,11 @@ const coord=(e,svg)=>{
 function createCurveEditor({stage,getSvg,onCommit,onState,onMessage,getIntensity,isLinked}){
   let enabled=false,paths=[],sourceSvg=null,overlay=null,cutMode=false,addMode=false;
   let selected=-1,selectedNode=-1,drag=null,history=[],original=null;
+  let drawMode=false,joinMode=false,drawStart=null,drawHover=null,joinFirst=-1;
+  function clearConnectionTools(){drawMode=false;joinMode=false;drawStart=null;drawHover=null;joinFirst=-1;}
 
   function state(){
-    onState({enabled,selected,node:selectedNode,cutMode,addMode,undo:history.length>0,
+    onState({enabled,selected,node:selectedNode,cutMode,addMode,drawMode,joinMode,drawStarted:!!drawStart,joinFirst,undo:history.length>0,
       nodeCount:selected>=0?paths[selected].nodes.length:0,pathCount:paths.length});
   }
   function before(){history.push(clonePaths(paths));if(history.length>35)history.shift();}
@@ -595,7 +649,7 @@ function createCurveEditor({stage,getSvg,onCommit,onState,onMessage,getIntensity
     const sourceNodes=Array.from(svg.querySelectorAll('path')).filter(e=>!e.closest('.curve-editor-overlay'));
     try {paths=sourceNodes.map(node=>parsePathData(node.getAttribute('d')||''));}
     catch(err){onMessage('Impossible d’éditer ce chemin SVG : '+err.message);return false;}
-    sourceSvg=svg;original=clonePaths(paths);history=[];selected=-1;selectedNode=-1;cutMode=false;addMode=false;
+    sourceSvg=svg;original=clonePaths(paths);history=[];selected=-1;selectedNode=-1;cutMode=false;addMode=false;clearConnectionTools();
     return paths.length>0;
   }
   function render(){
@@ -605,6 +659,7 @@ function createCurveEditor({stage,getSvg,onCommit,onState,onMessage,getIntensity
     overlay=el('g',{'class':'curve-editor-overlay'});
     const scale=svgScale(), width=Math.max(.1,14/scale),r=Math.max(.15,5/scale);
     paths.forEach((model,i)=>{
+      if(drawMode)return;
       if(cutMode||addMode){
         for(let j=0;j<segmentCount(model);j++){
           overlay.append(el('path',{d:segmentData(model,j),class:addMode?'curve-editor-segment is-inserting':'curve-editor-segment',
@@ -612,14 +667,14 @@ function createCurveEditor({stage,getSvg,onCommit,onState,onMessage,getIntensity
         }
         return;
       }
-      if(i===selected){
+      if(i===selected||i===joinFirst){
         overlay.append(el('path',{d:pathData(model),class:'curve-editor-highlight',
           'stroke-width':Math.max(.1,2.5/scale),'vector-effect':'non-scaling-stroke'}));
       }
       overlay.append(el('path',{d:pathData(model),class:'curve-editor-hit',
         'stroke-width':width,'data-edit-kind':'path','data-path':i}));
     });
-    if(!cutMode&&!addMode&&selected>=0){
+    if(!cutMode&&!addMode&&!drawMode&&!joinMode&&joinFirst<0&&selected>=0){
       const nodes=paths[selected].nodes;
       const step=Math.max(1,Math.ceil(nodes.length/220));
       nodes.forEach((n,i)=>{
@@ -637,8 +692,60 @@ function createCurveEditor({stage,getSvg,onCommit,onState,onMessage,getIntensity
           'data-edit-kind':'node','data-node':i}));
       });
     }
+    if(drawMode){
+      paths.forEach(model=>{if(!model.closed){for(const p of [model.nodes[0],model.nodes.at(-1)])overlay.append(el('circle',{cx:p.x,cy:p.y,r:r*.85,class:'curve-editor-endpoint','stroke-width':1.5/scale}));}});
+      if(drawStart)overlay.append(el('circle',{cx:drawStart.x,cy:drawStart.y,r:r*1.1,class:'curve-editor-draw-start','stroke-width':1.5/scale}));
+      overlay.append(el('line',{class:'curve-editor-draw-preview','stroke-width':2/scale}));
+      overlay.append(el('circle',{class:'curve-editor-snap-preview',r:r*1.4,'stroke-width':2/scale}));
+      paintDrawPreview();
+    }
     svg.append(overlay);
     state();
+  }
+  function snapPoint(e){
+    const p=coord(e,getSvg());if(!p)return null;
+    let best=null,dist=12/svgScale();
+    paths.forEach((model,path)=>model.nodes.forEach((n,node)=>{
+      const d=Math.hypot(n.x-p.x,n.y-p.y);
+      if(d<dist){dist=d;best={x:n.x,y:n.y,path,node};}
+    }));
+    return best||p;
+  }
+  function paintDrawPreview(){
+    const line=overlay?.querySelector('.curve-editor-draw-preview'),marker=overlay?.querySelector('.curve-editor-snap-preview');
+    if(!line||!marker)return;
+    const p=drawHover;
+    line.style.display=drawStart&&p?'':'none';
+    if(drawStart&&p)for(const [k,v] of Object.entries({x1:drawStart.x,y1:drawStart.y,x2:p.x,y2:p.y}))line.setAttribute(k,v);
+    marker.style.display=p&&p.path!==undefined?'':'none';
+    if(p){marker.setAttribute('cx',p.x);marker.setAttribute('cy',p.y);}
+  }
+  function toggleDrawMode(){
+    if(!enabled)return;
+    const next=!drawMode;clearConnectionTools();cutMode=false;addMode=false;drawMode=next;selected=-1;selectedNode=-1;render();
+  }
+  function toggleJoinMode(){
+    if(!enabled)return;
+    const next=!joinMode;clearConnectionTools();cutMode=false;addMode=false;joinMode=next;selected=-1;selectedNode=-1;render();
+  }
+  function chooseJoin(i){
+    if(!paths[i]||paths[i].closed){onMessage('Choisissez un tracé ouvert : un contour fermé ne peut pas être raccordé automatiquement.');return;}
+    if(joinFirst<0){joinFirst=i;selected=i;selectedNode=-1;render();return;}
+    if(i===joinFirst){joinFirst=-1;selected=-1;render();return;}
+    const snapshot=clonePaths(paths),result=joinBothEnds(paths,joinFirst,i);
+    if(result<0){onMessage('Raccord impossible : choisissez deux tracés ouverts distincts formant un contour.');return;}
+    history.push(snapshot);if(history.length>35)history.shift();
+    clearConnectionTools();selected=result;selectedNode=-1;sync(true);
+    onMessage('Tracés raccordés aux deux extrémités : contour fermé. Ctrl+Z pour annuler.');
+  }
+  function drawClick(e){
+    const p=snapPoint(e);if(!p)return;
+    if(!drawStart){drawStart=p;drawHover=p;render();return;}
+    const snapshot=clonePaths(paths),result=connectOneSegment(paths,drawStart,p);
+    if(result<0){onMessage('Choisissez une autre extrémité pour créer un segment valide.');return;}
+    history.push(snapshot);if(history.length>35)history.shift();
+    drawStart=null;drawHover=null;sync(true);
+    onMessage('Segment ajouté. Cliquez pour tracer un nouveau segment ou Échap pour quitter. Ctrl+Z : annuler.');
   }
   function sync(commit=true){
     const ds=paths.map(pathData);
@@ -654,22 +761,22 @@ function createCurveEditor({stage,getSvg,onCommit,onState,onMessage,getIntensity
     if(enabled===next)return enabled;
     if(next&&sourceSvg!==getSvg()){if(!setSourcePaths()){onMessage('Aucun chemin éditable dans cet aperçu.');return false;}}
     enabled=next;
-    if(!next){drag=null;cutMode=false;addMode=false;overlay?.remove();overlay=null;}
+    if(!next){drag=null;cutMode=false;addMode=false;clearConnectionTools();overlay?.remove();overlay=null;}
     else render();
     state();
     return enabled;
   }
   function toggleCutMode(){
     if(!enabled)return;
-    cutMode=!cutMode;addMode=false;selected=-1;selectedNode=-1;render();
+    cutMode=!cutMode;addMode=false;clearConnectionTools();selected=-1;selectedNode=-1;render();
   }
   function toggleAddMode(){
     if(!enabled)return;
-    addMode=!addMode;cutMode=false;selected=-1;selectedNode=-1;render();
+    addMode=!addMode;cutMode=false;clearConnectionTools();selected=-1;selectedNode=-1;render();
   }
   function exitTool(){
-    if(!enabled||(!cutMode&&!addMode))return false;
-    cutMode=false;addMode=false;render();return true;
+    if(!enabled||(!cutMode&&!addMode&&!drawMode&&!joinMode&&joinFirst<0))return false;
+    cutMode=false;addMode=false;clearConnectionTools();selected=-1;selectedNode=-1;render();return true;
   }
   // Quitter uniquement la courbe : conserver les modifications et l’éditeur actif.
   function deselectPath(){
@@ -698,6 +805,7 @@ function createCurveEditor({stage,getSvg,onCommit,onState,onMessage,getIntensity
   }
   function pointerDown(e){
     if(!enabled||e.button!==0)return false;
+    if(drawMode){drawClick(e);return true;}
     const t=e.target.closest?.('[data-edit-kind]');
     if(!t)return false;
     const kind=t.dataset.editKind;
@@ -710,8 +818,12 @@ function createCurveEditor({stage,getSvg,onCommit,onState,onMessage,getIntensity
       return false;
     }
     if(kind==='path'){
-      selectPath(Number(t.dataset.path));
-      return true;
+      const i=Number(t.dataset.path);
+      if(joinMode||e.ctrlKey||e.metaKey){
+        if(!joinMode&&joinFirst<0&&selected>=0&&selected!==i&&!paths[selected].closed)joinFirst=selected;
+        chooseJoin(i);return true;
+      }
+      joinFirst=-1;selectPath(i);return true;
     }
     if(selected<0)return false;
     const index=Number(t.dataset.node);
@@ -722,6 +834,7 @@ function createCurveEditor({stage,getSvg,onCommit,onState,onMessage,getIntensity
     stage.setPointerCapture(e.pointerId);render();state();return true;
   }
   function pointerMove(e){
+    if(enabled&&drawMode){drawHover=snapPoint(e);paintDrawPreview();return true;}
     if(!drag||!enabled||drag.id!==e.pointerId)return false;
     const p=coord(e,getSvg());if(!p)return true;
     const delta={x:p.x-drag.start.x,y:p.y-drag.start.y};
@@ -784,19 +897,19 @@ function createCurveEditor({stage,getSvg,onCommit,onState,onMessage,getIntensity
   }
   function undo(){
     if(!enabled||!history.length)return;
-    paths=history.pop();selectedNode=-1;
+    paths=history.pop();selectedNode=-1;clearConnectionTools();cutMode=false;addMode=false;
     if(selected>=paths.length)selected=paths.length-1;
     sync(true);
     onMessage('Dernière modification annulée.');
   }
   function reset(){
     if(!enabled||!original)return;
-    before();paths=clonePaths(original);selected=-1;selectedNode=-1;sync(true);
+    before();paths=clonePaths(original);selected=-1;selectedNode=-1;clearConnectionTools();cutMode=false;addMode=false;sync(true);
     onMessage('Courbes rétablies à leur état avant l’édition.');
   }
-  function close(){enable(false);paths=[];sourceSvg=null;history=[];original=null;selected=-1;selectedNode=-1;cutMode=false;addMode=false;}
+  function close(){enable(false);paths=[];sourceSvg=null;history=[];original=null;selected=-1;selectedNode=-1;cutMode=false;addMode=false;clearConnectionTools();}
   return {enable,close,refresh:render,pointerDown,pointerMove,pointerUp,
-    smoothSelected,reduceSelected,smoothSelectedNode,cornerSelectedNode,deleteSelectedNode,toggleCutMode,toggleAddMode,exitTool,deselectPath,escape,undo,reset};
+    smoothSelected,reduceSelected,smoothSelectedNode,cornerSelectedNode,deleteSelectedNode,toggleCutMode,toggleAddMode,toggleDrawMode,toggleJoinMode,exitTool,deselectPath,escape,undo,reset};
 }
 
 return {createCurveEditor};
@@ -1161,8 +1274,20 @@ curveEditor=createCurveEditor({
     $('cutSegment').setAttribute('aria-pressed',String(!!s.cutMode));
     $('addNode').disabled=!s.enabled;
     $('addNode').setAttribute('aria-pressed',String(!!s.addMode));
-    $('exitEditorTool').hidden=!(s.enabled&&(s.cutMode||s.addMode));
-    $('exitCurveEdit').hidden=!(s.enabled&&s.selected>=0&&!s.cutMode&&!s.addMode);
+    $('drawSegment').disabled=!s.enabled;
+    $('drawSegment').setAttribute('aria-pressed',String(!!s.drawMode));
+    $('joinSegments').disabled=!s.enabled;
+    $('joinSegments').setAttribute('aria-pressed',String(!!s.joinMode||s.joinFirst>=0));
+    $('exitEditorTool').hidden=!(s.enabled&&(s.cutMode||s.addMode||s.drawMode||s.joinMode||s.joinFirst>=0));
+    $('exitCurveEdit').hidden=!(s.enabled&&s.selected>=0&&!s.cutMode&&!s.addMode&&!s.drawMode&&!s.joinMode&&s.joinFirst<0);
+    if(s.enabled&&s.drawMode){
+      $('editInfo').textContent=s.drawStarted?'Choisissez la seconde extrémité. Le cercle vert indique un accrochage. Échap : quitter.':'Cliquez pour définir le départ du segment. Approchez un nœud pour l’accrochage. Échap : quitter.';
+      return;
+    }
+    if(s.enabled&&(s.joinMode||s.joinFirst>=0)){
+      $('editInfo').textContent=s.joinFirst>=0?'Premier tracé ouvert sélectionné. Cliquez sur le second (Ctrl en édition normale).':'Sélectionnez deux tracés ouverts pour relier leurs deux extrémités. Échap : quitter.';
+      return;
+    }
     if(s.enabled&&s.addMode){
       $('editInfo').textContent='Ajout de point : survolez un segment (en vert), puis cliquez pour ajouter un point. Échap ou Quitter l’outil pour revenir à l’édition.';
       return;
@@ -1204,7 +1329,7 @@ $('editSvg').addEventListener('change',e=>{
 for(const [id,fn] of [
   ['smoothSelected','smoothSelected'],['reduceSelected','reduceSelected'],
   ['smoothNode','smoothSelectedNode'],['cornerNode','cornerSelectedNode'],
-  ['deleteNode','deleteSelectedNode'],['cutSegment','toggleCutMode'],['addNode','toggleAddMode'],['exitEditorTool','exitTool'],['exitCurveEdit','deselectPath'],['undoEdit','undo'],['resetEdit','reset']
+  ['deleteNode','deleteSelectedNode'],['cutSegment','toggleCutMode'],['addNode','toggleAddMode'],['drawSegment','toggleDrawMode'],['joinSegments','toggleJoinMode'],['exitEditorTool','exitTool'],['exitCurveEdit','deselectPath'],['undoEdit','undo'],['resetEdit','reset']
 ])$(id).addEventListener('click',()=>curveEditor[fn]());
 $('smoothIntensity').addEventListener('input',()=>{
   $('smoothIntensityValue').textContent=$('smoothIntensity').value+' %';

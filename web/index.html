@@ -2,8 +2,8 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Vectorisation Laser V10.7 — Découpe, gravure et édition</title>
-<link rel="stylesheet" href="style.css?v=10.5">
+<title>Vectorisation Laser V10.8 — Découpe, gravure et édition</title>
+<link rel="stylesheet" href="style.css?v=10.8">
 <link rel="stylesheet" href="./pourquoi-vectoriser.css?v=10.4">
 <script src="./pourquoi-vectoriser.js" defer></script>
 <style>
@@ -32,7 +32,7 @@
 </head>
 <body>
 <header><div class="wrap"><div class="vectorisation-title-row">
-<h1>Vectorisation Laser <small class="version">V10.7</small></h1>
+<h1>Vectorisation Laser <small class="version">V10.8</small></h1>
 <button type="button" id="whyVectorizeButton" aria-haspopup="dialog" aria-controls="whyVectorizeDialog">Pourquoi vectoriser un dessin&nbsp;?</button>
 </div><div class="vectorisation-subtitle-row"><p>Transformer un dessin en SVG : contours fermés, deux bords du trait ou ligne centrale, puis modifier les courbes de Bézier</p>
 <button type="button" id="bezierHistoryButton" aria-haspopup="dialog" aria-controls="bezierHistoryDialog">Histoire des courbes de Bézier</button>
@@ -131,6 +131,8 @@
         <button type="button" id="deleteNode" class="secondary-button" disabled>Supprimer le point</button>
         <label class="editor-linked"><input type="checkbox" id="linkHandles" checked> Poignées symétriques</label>
         <button type="button" id="cutSegment" class="secondary-button" aria-pressed="false" title="Supprimer une portion entre deux nœuds" disabled>✂ Supprimer un segment</button>
+        <button type="button" id="drawSegment" class="secondary-button" aria-pressed="false" title="Tracer un segment entre deux points, avec accrochage automatique aux nœuds" disabled>＋ Ajouter un segment</button>
+        <button type="button" id="joinSegments" class="secondary-button" aria-pressed="false" title="Raccorder deux tracés ouverts à leurs deux extrémités (Ctrl + clic en édition normale)" disabled>⤨ Raccorder deux tracés (Ctrl)</button>
         <button type="button" id="exitEditorTool" class="secondary-button" hidden title="Revenir à l’édition normale (Échap)">✕ Quitter l’outil (Échap)</button>
         <button type="button" id="undoEdit" class="secondary-button" title="Annuler la dernière modification (Ctrl+Z)" disabled>↶ Annuler</button>
         <button type="button" id="resetEdit" class="secondary-button" disabled>Rétablir l'origine</button>
@@ -140,7 +142,7 @@
     <div id="svgZoomStage" class="svg-zoom-stage" aria-label="Aperçu agrandi déplaçable du dessin vectorisé"></div>
   </div>
 </dialog>
-<script type="module" src="app.js?v=10.5"></script>
+<script type="module" src="app.js?v=10.8"></script>
 <!-- Fenêtre pédagogique : pourquoi vectoriser un dessin ? -->
 <dialog id="whyVectorizeDialog" aria-labelledby="whyVectorizeTitle">
   <div class="why-vectorize-heading">
